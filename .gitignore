@@ -37,6 +37,15 @@ Thumbs.db
 # Grepai index
 .grepai/
 
+# Course materials (private — do not commit)
+lectures/
+assignment 1/
+assignment 3/(assignment spec removed)
+assignment 3/demo_submission.ipynb
+assignment 2/Assignment 2.pdf
+assignment 2/Exercises-1.pdf
+PFN_notebook_new2026.ipynb
+
 # LaTeX build artifacts
 *.aux
 *.log
