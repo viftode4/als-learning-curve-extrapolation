@@ -95,7 +95,7 @@
 ### EXP-055: Final Best
 - Combines: 10-seed ensemble + mu-weighting + Huber d=0.02 + sigma=0.011
 - Each component validated independently before combining
-- **3.742 Kaggle NLL** — top 3 finish
+- **3.742 Kaggle NLL** — best submission
 
 ---
 

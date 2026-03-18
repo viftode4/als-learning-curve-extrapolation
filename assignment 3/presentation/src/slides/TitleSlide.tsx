@@ -151,7 +151,7 @@ export const TitleSlide: React.FC = () => {
         <div style={{ width: 1, height: 70, background: colors.border }} />
         <div style={{ textAlign: "center" }}>
           <div style={{ fontFamily: fonts.mono, fontSize: 16, color: colors.textDim, marginBottom: 8 }}>
-            FINISH
+            EXPERIMENTS
           </div>
           <div
             style={{
@@ -163,7 +163,7 @@ export const TitleSlide: React.FC = () => {
               WebkitTextFillColor: "transparent",
             }}
           >
-            Top 3
+            58+
           </div>
         </div>
       </div>

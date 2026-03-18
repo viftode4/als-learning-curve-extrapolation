@@ -233,7 +233,7 @@ export const FinalResultSlide: React.FC = () => {
               WebkitTextFillColor: "transparent",
             }}
           >
-            Top 3 Finish
+            Best Submission
           </div>
           <div style={{ fontFamily: fonts.mono, fontSize: 14, color: colors.textDim, marginTop: 12 }}>
             -0.095 vs baseline (3.837)

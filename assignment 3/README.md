@@ -3,7 +3,7 @@
 **Course**: DSAIT4025 — Alternative Learning Strategies, TU Delft
 **Student**: Vlad Iftode (Group 3)
 **Competition**: Performance Prediction via Learning Curves
-**Best Kaggle Score**: **3.742 NLL** (public leaderboard) — top 3 finish
+**Best Kaggle Score**: **3.742 NLL** (public leaderboard)
 
 ---
 
