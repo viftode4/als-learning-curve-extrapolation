@@ -1,276 +1,110 @@
-# AI-Assisted Experiment Workflow
+# AI-Assisted Experimental Workflow
 
-> This document explains how AI tools were used to run ~60 experiments for the learning curve extrapolation competition. Written for anyone interested in deploying similar workflows in ML research.
+This document describes the use of LLM-based coding agents (specifically Claude Code, Anthropic's CLI agent) as a collaborative tool for conducting ML experiments. The approach enabled 58+ experiments in approximately 30 hours on consumer hardware without access to HPC resources.
 
----
+## Motivation
 
-## Overview
+Machine learning research involves a repetitive loop: formulate a hypothesis, implement it, train, evaluate, and interpret results. The implementation and bookkeeping steps are often the bottleneck — not because they are intellectually difficult, but because they are time-consuming. An LLM coding agent can absorb much of this labor, allowing the researcher to focus on strategy, interpretation, and domain reasoning.
 
-The entire project was developed using **Claude Code** (Anthropic's CLI-based AI coding agent) as a collaborative partner. The human provided strategic direction; the AI handled implementation, analysis, and bookkeeping.
+## Method
 
-**No HPC cluster was used.** All compute ran on:
-- A laptop with a 6GB NVIDIA GPU (local experiments, ~8-15 min/model)
-- Kaggle T4 notebooks (final submissions, ~3 min/model)
+### Compute environment
 
----
+All experiments were conducted on:
+- A laptop with a 6 GB NVIDIA GPU (local validation, 8–15 min per model)
+- Kaggle T4 GPU notebooks (final training and submission, ~3 min per model)
 
-## The Human-AI Loop
+No HPC cluster, cloud GPU instances, or distributed training were used.
 
-```
-                    +------------------+
-                    |   Human decides  |
-                    |   what to try    |
-                    +--------+---------+
-                             |
-                    "Try mu-weighting with
-                     Huber loss delta=0.02"
-                             |
-                             v
-                    +------------------+
-                    |   AI implements  |
-                    |   experiment     |
-                    +--------+---------+
-                             |
-              Writes Python script, defines
-              model architecture, training
-              loop, evaluation pipeline
-                             |
-                             v
-                    +------------------+
-                    |   GPU trains     |
-                    |   the model      |
-                    +--------+---------+
-                             |
-              8-15 min on laptop GPU
-              or 3 min on Kaggle T4
-                             |
-                             v
-                    +------------------+
-                    |   AI analyzes    |
-                    |   results        |
-                    +--------+---------+
-                             |
-              Computes NLL, compares to
-              baselines, identifies patterns,
-              suggests next experiments
-                             |
-                             v
-                    +------------------+
-                    |   Human reviews  |
-                    |   & steers       |
-                    +------------------+
-                             |
-                    Picks next direction
-                    based on results
-                             |
-                    (loop repeats)
-```
+### Division of labor
 
-### What the Human Did
-
-- **Strategic decisions**: Which approaches to try, which to abandon
-- **Domain knowledge**: Interpreting results in context of the competition metric
-- **Quality control**: Reviewing AI-generated code for correctness
-- **Risk assessment**: Deciding when to submit to Kaggle (5/day limit)
-
-### What the AI Did
-
-- **Code generation**: Writing experiment scripts from high-level descriptions
-- **Literature search**: Finding relevant papers, checking lecture notes
-- **Data analysis**: Computing metrics, residual analysis, error distributions
-- **Experiment tracking**: Maintaining logs with scores, takeaways, rejected approaches
-- **Documentation**: Writing session summaries, research notes, README files
-- **Debugging**: Fixing training issues, compatibility problems, numerical errors
-
----
-
-## Session Structure
-
-The project spanned **4 main sessions** over ~2 weeks:
-
-### Session 1: Foundation (Feb 27, ~8 hours)
-- Explored parametric baselines (power-law, ensembles)
-- Built CNN architecture from scratch
-- Discovered delta prediction trick
-- **Result**: 4.409 -> 3.837 NLL (5 experiments)
-
-### Session 2: Deep Exploration (Feb 28 - Mar 2, ~26 hours)
-- Tested transformers, foundation models, calibration methods
-- Trained 10-seed ensemble
-- Systematic ablation of sigma estimation approaches
-- **Result**: 3.837 -> 3.793 NLL (40+ experiments)
-
-### Session 3: Technique Discovery (Mar 3-5, ~6 hours)
-- Discovered mu-weighting (sample weighting by error rate)
-- Tested technique combinations
-- Found catastrophic interference between mu-weight + multi-anchor
-- **Result**: 3.793 -> 3.786 NLL + key technique validated
-
-### Session 4: Final Push (Mar 6-9, ~4 hours)
-- Combined best techniques: 10-seed + mu-weighting + Huber d=0.02
-- Calibrated and submitted final model
-- **Result**: 3.786 -> **3.742** NLL (final best)
-
----
-
-## Experiment Velocity
-
-The AI-assisted workflow enabled much faster iteration than manual coding:
-
-| Task | Manual Estimate | With AI |
-|------|----------------|---------|
-| Write experiment script | 30-60 min | 2-5 min |
-| Analyze results & compute metrics | 15-30 min | 1-2 min |
-| Literature search for technique | 1-2 hours | 5-10 min |
-| Update experiment log | 10-15 min | Automatic |
-| Debug training issues | 30-60 min | 5-15 min |
-
-This ~10x speedup in the code-analyze loop is what made 60 experiments feasible in ~30 hours of work. The bottleneck shifted from "writing code" to "waiting for GPU training" and "deciding what to try next."
-
----
-
-## Concrete Example: How One Experiment Happens
-
-Here's how EXP-047 (mu-weighting discovery) went:
-
-**Human**: "The residual analysis shows high-error learners are harder to predict. What if we weight training samples by their error rate?"
-
-**AI**:
-1. Reads the residual analysis from EXP-036
-2. Designs a weighting scheme: `w[mu > 0.2] = 2.0, w[mu > 0.4] = 3.0`
-3. Writes `exp047_sample_weight.py` (~150 lines)
-4. Modifies the training loop to apply per-sample weights to Huber loss
-5. Trains model, evaluates on cal set
-
-**Result**: NLL improved by 0.097 (single biggest improvement of any technique)
-
-**Human**: "Great. Does this combine with ensembling?"
-
-**AI**:
-1. Writes `kaggle_exp050_muweight_ensemble.py` (combines mu-weighting with 10-seed ensemble)
-2. Adds sigma calibration sweep
-3. Generates Kaggle submission format
-
-**Human**: Submits to Kaggle -> validates improvement.
-
----
-
-## Tools Used
-
-### Claude Code (Primary)
-
-- **What**: Anthropic's CLI agent for software engineering
-- **How**: Conversational interface where you describe what you want and the AI writes/runs code
-- **Strengths**: Fast code generation, context-aware suggestions, tracks conversation history
-- **Limitations**: Can't directly interact with Kaggle; human handles submissions
-
-### Kaggle Notebooks (Compute)
-
-- **What**: Free T4 GPU notebooks for training and submission
-- **How**: Copy experiment script -> run as Kaggle notebook -> download submission CSV
-- **Strengths**: Free GPU, direct submission integration
-- **Limitations**: 5 submissions/day, ~12 hour runtime limit
-
-### Local GPU (Fast Iteration)
-
-- **What**: Laptop with 6GB NVIDIA GPU
-- **How**: Run experiment scripts locally for quick validation before committing to Kaggle
-- **Strengths**: Instant feedback (8-15 min/model), no daily limits
-- **Limitations**: Slower than T4, limited VRAM
-
----
-
-## What Made This Workflow Effective
-
-### 1. Systematic Tracking
-
-Every experiment was logged with:
-- Method description
-- Local validation NLL
-- Kaggle NLL (when submitted)
-- Key takeaway
-- Whether it beat the baseline
-
-This prevented re-trying failed approaches and made it easy to identify patterns across experiments.
-
-### 2. Fail Fast, Learn Always
-
-Most experiments (35+) made things worse or showed no improvement. But each failure produced a documented insight:
-- "Per-learner sigma overfits" (confirmed 3 times before marked as rejected)
-- "NLL-optimized training degrades point predictions" (confirmed 2 times)
-- "Calibration is not the bottleneck" (confirmed 5+ times)
-
-### 3. Build on What Works
-
-Each improvement was incremental and validated:
-1. Power-law baseline (4.409)
-2. +CNN architecture (3.895) — keep CNN
-3. +Delta prediction (3.837) — keep delta
-4. +More seeds (3.793) — keep 10-seed
-5. +Mu-weighting (3.786) — keep weighting
-6. +Huber d=0.02 (3.742) — keep everything
-
-### 4. Validate Combinations
-
-The catastrophic interference between mu-weighting and multi-anchor (+0.689 NLL worse) taught us that techniques that work individually may fail when combined. Every combination was empirically validated.
-
----
-
-## How to Replicate This Workflow
-
-For anyone wanting to use AI-assisted ML experimentation:
-
-### 1. Set Up the Loop
+The workflow was structured as an iterative human-AI loop:
 
 ```
-You: Describe the problem and current best approach
-AI:  Understands context, suggests first experiments
-You: Pick one to try
-AI:  Writes code, you run it
-You: Share results
-AI:  Analyzes, suggests next step
+  Researcher                              Agent
+  ──────────                              ─────
+  Formulates hypothesis              Implements experiment script
+  (e.g., "weight samples             (architecture, training loop,
+   by error rate")                     evaluation pipeline)
+        │                                    │
+        │                                    ▼
+        │                              Trains on GPU
+        │                              (8–15 min local, 3 min Kaggle)
+        │                                    │
+        ▼                                    ▼
+  Reviews results,                    Computes metrics, compares
+  decides next direction              to baselines, logs results
+        │                                    │
+        └──────── loop repeats ──────────────┘
 ```
 
-### 2. Maintain an Experiment Log
+**Researcher responsibilities**: Strategic direction (which approaches to pursue or abandon), domain interpretation (understanding why a technique helped or failed), quality control (reviewing generated code), and resource allocation (deciding when to use limited Kaggle submissions).
 
-Keep a table with: experiment ID, method, score, delta vs baseline, status. The AI can maintain this automatically if you ask it to.
+**Agent responsibilities**: Code generation from high-level descriptions, literature search and paper retrieval, metric computation and result comparison, experiment log maintenance, debugging and compatibility fixes, and documentation.
 
-### 3. Mark Rejected Approaches
+### Session structure
 
-Explicitly track what doesn't work and why. This prevents circular exploration and builds institutional knowledge.
+The project spanned four sessions over approximately two weeks:
 
-### 4. Use Local Validation + Competition Submission
+| Session | Duration | Experiments | NLL progression | Focus |
+|---------|----------|-------------|-----------------|-------|
+| 1 (Feb 27) | ~8 h | 5 | 4.409 → 3.837 | Parametric baselines, first CNN, delta prediction |
+| 2 (Feb 28–Mar 2) | ~26 h | 40+ | 3.837 → 3.793 | Transformers, foundation models, calibration ablations, ensemble scaling |
+| 3 (Mar 3–5) | ~6 h | 8 | 3.793 → 3.786 | Mu-weighting discovery, technique combination testing |
+| 4 (Mar 6–9) | ~4 h | 5 | 3.786 → 3.742 | Final technique combination and submission |
 
-Run experiments locally first (fast, unlimited). Only use competition submissions for the most promising approaches.
+## Impact on experiment velocity
 
-### 5. Let the AI Handle Bookkeeping
+The agent reduced the time for each iteration of the experiment loop:
 
-The AI excels at:
-- Writing boilerplate code (data loading, training loops, evaluation)
-- Computing and comparing metrics
-- Maintaining documentation
-- Searching for relevant papers and techniques
+| Task | Estimated manual time | With agent |
+|------|----------------------|------------|
+| Implement experiment script | 30–60 min | 2–5 min |
+| Compute and compare metrics | 15–30 min | 1–2 min |
+| Search literature for relevant techniques | 1–2 h | 5–10 min |
+| Update experiment log | 10–15 min | Handled automatically |
+| Debug training or compatibility issues | 30–60 min | 5–15 min |
 
-This frees the human to focus on strategy and interpretation.
+The approximate 10× reduction in implementation overhead shifted the bottleneck from coding to GPU training time (~8–15 min per model) and strategic decision-making. This is what made conducting 58+ experiments feasible within ~30 hours of total work.
 
----
+## Worked example: mu-weighting discovery (EXP-047)
 
-## Limitations and Honest Assessment
+To illustrate the workflow concretely:
 
-### What AI Was Good At
-- Fast code generation and modification
-- Systematic comparison of results
-- Literature search and technique identification
-- Documentation and tracking
+1. **Researcher observation**: Residual analysis from EXP-036 showed that prediction error variance increases with the learner's error rate (σ = 0.027 for μ < 0.20 vs. σ = 0.072 for μ ∈ [0.60, 0.80)).
 
-### What AI Was NOT Good At
-- Knowing when to stop exploring a dead end (human had to decide)
-- Creative leaps (mu-weighting idea came from human analyzing residuals)
-- Understanding competition-specific nuances (Kaggle submission limits, scoring quirks)
-- Hardware-aware optimization (VRAM limits, training time estimates)
+2. **Researcher hypothesis**: "Sample weighting by error rate during training may improve predictions for hard learners."
 
-### What Could Be Improved
-- **More autonomous experimentation**: The AI could propose AND run experiments without human approval for low-risk variations (hyperparameter sweeps)
-- **Better experiment management**: A proper ML experiment tracker (Weights & Biases, MLflow) would complement the markdown logs
-- **Parallel experimentation**: Running multiple experiments simultaneously on different GPUs
-- **Automated submission**: Direct Kaggle API integration for submission and score tracking
+3. **Agent implementation**: Generated `exp047_sample_weight.py` (~150 lines). Designed the weighting scheme (`w = 2.0` for μ > 0.2, `w = 3.0` for μ > 0.4), modified the training loop to apply per-sample weights to Huber loss, trained the model, and evaluated on the calibration set.
+
+4. **Result**: −0.097 NLL improvement — the single largest per-technique gain observed in the entire project.
+
+5. **Follow-up**: The researcher asked whether mu-weighting composes with ensembling. The agent wrote `kaggle_exp050_muweight_ensemble.py` combining both techniques with sigma calibration. Validated on Kaggle (EXP-050: 3.886 single model; EXP-055: 3.742 with 10-seed ensemble).
+
+## Systematic experiment tracking
+
+A critical component of the workflow was maintaining structured experiment logs. Each experiment was recorded with:
+- Experiment ID, method description, and hyperparameters
+- Local calibration/test NLL and Kaggle NLL (when submitted)
+- Delta versus baseline (EXP-016)
+- Status classification: improved / neutral / degraded / catastrophic
+
+This log served three purposes:
+1. **Prevented redundant exploration**: Rejected approaches (e.g., per-learner sigma, which failed in EXP-005, EXP-032A, and EXP-032B) were explicitly marked, avoiding re-investigation.
+2. **Identified patterns**: The observation that all calibration-focused experiments yielded neutral or negative results led to the finding that point prediction quality, not calibration, is the bottleneck.
+3. **Documented negative results**: 35+ of the 58 experiments produced no improvement. These are as valuable as positive results for understanding the problem structure.
+
+## Limitations
+
+**Where the agent was effective**: Boilerplate code generation, systematic metric computation, literature retrieval, documentation, and debugging.
+
+**Where the agent was not effective**: Deciding when to abandon a line of inquiry (the researcher had to recognize diminishing returns), creative hypotheses (the mu-weighting insight originated from the researcher's analysis of residuals, not from the agent), understanding hardware constraints (VRAM limits, realistic training time estimates), and competition-specific strategy (managing the 5/day Kaggle submission limit).
+
+## Potential extensions
+
+Several improvements to this workflow are straightforward:
+
+- **Autonomous hyperparameter sweeps**: For low-risk variations (learning rate, batch size, number of seeds), the agent could propose and execute experiments without explicit approval.
+- **Integration with experiment trackers**: Tools such as Weights & Biases or MLflow would complement the markdown-based logs with automatic metric logging, artifact versioning, and visualization.
+- **Parallel experimentation**: Running independent experiments simultaneously across multiple GPUs or cloud instances.
+- **Direct competition API integration**: Automating Kaggle submission and score retrieval to close the evaluation loop entirely.
