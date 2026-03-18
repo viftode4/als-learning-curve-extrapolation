@@ -1,0 +1,78 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=1.8cm,top=1.5cm,bottom=1.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{enumitem}
+\usepackage{parskip}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\setlength{\parskip}{4pt}
+
+\title{\vspace{-2.5em}\textbf{DSAIT4025 -- Alternative Learning Strategies -- Assignment 2}\vspace{-1em}}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+\subsection*{Question 1}
+What the paper by Caruana et al.\ actually wants is a model that can tell us which pneumonia patients are safe to send home. Since this directly determines a treatment decision, the quantity we really need is a causal one: $P(Y{=}1 \mid do(T{=}\text{send home}), X)$, with $Y$ being death, $T$ the treatment decision, and $X$ the patient's features. In words, we want to know what \emph{would} happen to a patient if we intervene and send them home.
+
+What the model actually learns, though, is something different. It is trained on observational hospital records, so it picks up $P(Y{=}1 \mid X)$ --- the probability of dying given features, under whatever treatment the patient happened to receive. And this is not the same thing, because treatment was not assigned randomly. Consider asthma: doctors know that asthma and pneumonia together are dangerous, so asthmatics got aggressive care. As a result, their \emph{observed} mortality $P(Y{=}1 \mid X{=}\text{asthma})$ ended up being low. But if we actually sent those patients home (the $do(\cdot)$ intervention), the outcome would likely be much worse. So the model learns a misleading pattern --- it mixes up the effect of the treatment with the actual underlying risk of the patient.
+
+\subsection*{Question 2}
+For triage, the model needs to work on \textbf{all patients who show up with pneumonia}, not just the ones who ended up being admitted. In the Caruana et al.\ study, however, the training data only contains patients who were already hospitalized.
+
+This creates two problems. First, patients that the doctors considered low-risk enough to send home are simply not in the dataset, so we have a form of selection bias --- we are missing an entire subgroup of mild cases. Second, among the hospitalized patients, treatment varied depending on their condition. Asthmatics, for example, often ended up in the ICU and received more intensive care. So the outcomes in the data do not reflect some uniform baseline, they reflect a mix of different interventions that were chosen based on the very features the model is trying to use for prediction.
+
+\subsection*{Question 3}
+The paper discusses three possible fixes, but in my view none of them really solve the underlying problem.
+
+\emph{Re-training without asthmatics} does get rid of the misleading asthma signal, but then the model simply cannot say anything about asthmatic patients anymore. On top of that, asthma is probably not the only confounded feature --- heart disease, for instance, likely has a similar issue where sicker patients received better care.
+
+\emph{Removing the asthma feature} sounds reasonable, but confounding can still sneak in through correlated variables. If someone has an inhaler prescription or a history of bronchodilator use, the model can still implicitly learn about asthma through those proxies.
+
+\emph{Setting all asthmatic targets to ``1''} is the most problematic suggestion. It is not true that all asthmatics die, so we would be injecting incorrect labels into the data. This basically forces the model to associate asthma with death, which is just a different kind of wrong.
+
+The common thread is that all three try to patch individual symptoms instead of dealing with the actual problem: the data comes from a setting where doctors actively changed their treatment based on patient risk. You can't fix that by tweaking features or labels. What you'd really need is a causal adjustment --- something like the backdoor formula --- or at minimum, having a domain expert go through the model and flag which learned effects are confounded.
+
+\subsection*{Question 4}
+For $P(Y \mid X)$ to actually give us the causal answer $P(Y \mid do(T), X)$, we'd need one strong assumption: treatment doesn't depend on patient features. In notation, $T \perp\!\!\!\perp X$ --- basically, every patient gets the exact same care no matter what their chart says. If that held, observing and intervening would be the same thing, so there'd be no confounding.
+
+There's a weaker version too. Even if treatment does depend on features, it's enough if we can observe and adjust for all the confounders (this is the backdoor criterion). But neither version works here. In practice, doctors saw an asthmatic pneumonia patient and escalated care. They saw cardiac history and did the same. Treatment very clearly depended on $X$, and we don't have all the variables that drove those decisions recorded in the data.
+
+\subsection*{Question 5 -- Exercise 7}
+The DAG has edges $A{\to}T$, $A{\to}C$, $B{\to}C$, $T{\to}C$, $T{\to}Y$, $B{\to}Y$, $C{\to}Y$.
+
+\begin{center}
+\begin{tikzpicture}[>={Stealth[length=2mm]}, node distance=1.1cm, every node/.style={circle, draw, minimum size=5.5mm, inner sep=0pt, font=\small}]
+  \node (A) {$A$};
+  \node (B) [right=1.8cm of A] {$B$};
+  \node (C) [below right=0.6cm and 0.9cm of A] {$C$};
+  \node (T) [below left=0.6cm and 0cm of C] {$T$};
+  \node (Y) [below right=0.6cm and 0cm of C] {$Y$};
+  \draw[->] (A) -- (C); \draw[->] (B) -- (C);
+  \draw[->] (A) -- (T); \draw[->] (B) -- (Y);
+  \draw[->] (T) -- (C); \draw[->] (C) -- (Y);
+  \draw[->] (T) -- (Y);
+\end{tikzpicture}
+\end{center}
+\vspace{-0.5em}
+
+The only parent of $T$ is $A$, so every backdoor path must start $T \leftarrow A$. From $A$ we can reach $Y$ through $C$:
+\begin{itemize}[nosep]
+  \item $T \leftarrow A \to C \to Y$ --- open (fork at $A$, chain at $C$).
+\end{itemize}
+There is also $T \leftarrow A \to C \leftarrow B \to Y$, but $C$ is a collider here ($A{\to}C{\leftarrow}B$) so this path is blocked by default.
+
+Now, an important constraint: $C$ is a \emph{descendant} of $T$ (via $T{\to}C$), so the backdoor criterion forbids including $C$ in the adjustment set. That rules out $\{C\}$, $\{A,C\}$, $\{B,C\}$, and $\{A,B,C\}$.
+
+Conditioning on $\{A\}$ blocks the one open backdoor path at $A$, and $A$ is not a descendant of $T$, so this is valid. Adding $B$ does not hurt --- $B$ is not a descendant of $T$ either, and because $C$ is not conditioned on the collider stays closed, so no new paths open up.
+
+The \textbf{valid backdoor adjustment sets} are therefore $\{A\}$ and $\{A, B\}$.
+
+\subsection*{Question 6 -- Exercise 11}
+\textbf{(a)} We know $A$ and $B$ are dependent marginally, but become independent once we condition on $C$. So $C$ is doing something to ``absorb'' the dependence between them, which means it sits on the path connecting $A$ and $B$. Now, $C$ can't be a collider here --- if it were, conditioning on it would \emph{create} dependence (the explaining-away effect), not remove it. That leaves two options: $C$ is in a chain ($A{\to}C{\to}B$ or $B{\to}C{\to}A$) or a fork ($A{\leftarrow}C{\to}B$). All three are consistent with the given independence.
+
+\textbf{(b)} This is the opposite situation. $A$ and $B$ start out independent, but conditioning on $C$ makes them dependent. That's the telltale sign of a collider: when you learn about $C$ (which is caused by both $A$ and $B$), knowing something about $A$ tells you something about $B$, because they jointly ``explain'' $C$. The only graph that fits is $A{\to}C{\leftarrow}B$, a v-structure.
+
+\end{document}

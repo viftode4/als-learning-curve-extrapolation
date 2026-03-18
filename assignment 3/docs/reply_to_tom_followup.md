@@ -1,0 +1,1 @@
+Quick correction — I just checked and my latest Kaggle run (which I forgot about) actually improved to 3.742, using Huber δ=0.02 instead of 0.03 and σ=0.011 instead of 0.012. Same architecture otherwise.

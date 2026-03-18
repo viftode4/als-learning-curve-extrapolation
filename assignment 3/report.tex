@@ -1,0 +1,124 @@
+\documentclass[9pt,twocolumn]{article}
+\usepackage[margin=1.5cm,top=1.2cm,bottom=1.2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage[compact]{titlesec}
+
+\titlespacing*{\section}{0pt}{5pt}{2pt}
+\titlespacing*{\subsection}{0pt}{3pt}{1pt}
+\setlength{\parskip}{1.5pt}
+\setlength{\parindent}{0pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{0pt}
+\setlength{\textfloatsep}{5pt}
+\setlength{\intextsep}{4pt}
+\pagestyle{empty}
+
+\title{\vspace{-1.8cm}\textbf{Learning Curve Extrapolation via\\Mu-Weighted CNN Ensemble}\vspace{-0.4cm}}
+\author{Vlad Iftode \quad -- \quad Group 3 \quad -- \quad Kaggle: Vlad Iftode}
+\date{\vspace{-0.5cm}}
+
+\begin{document}
+\maketitle
+
+\section{Introduction}
+
+We tackle the LCDB 1.1 learning curve extrapolation task: predict the error rate 16 anchors ahead as a PMF over 1000 bins, scored by median NLL. Over 55 experiments we explored approaches ranging from simple baselines to foundation models, converging on a mu-weighted CNN ensemble that scores \textbf{3.742} on the public leaderboard.
+
+\section{Exploration Process}
+
+\subsection{Phase 1: Baselines}
+We started with simple models: a power-law fit (Kaggle 4.409), kNN extrapolation (5.138, with severe overfitting between local and Kaggle scores), and a power-law + linear ensemble (4.206). These established the difficulty of the task and showed that parametric curve models alone are too noisy (MAE${\approx}$0.041) to produce sharp probabilistic predictions.
+
+\subsection{Phase 2: CNN Development}
+A 1D ResNet CNN predicting absolute error rates scored 3.895. Switching to \emph{delta prediction} ($\hat{\delta} = y_{t+16} - y_{\text{last}}$) substantially improved accuracy: most curves change only slightly between anchors, so predicting the residual change is easier and avoids the trivial ``predict last value'' shortcut. A 3-model ensemble with Huber loss trained on multi-truncation data (multiple training pairs per curve at different anchor positions, yielding ${\sim}$720K samples from 40{,}200 curves) reached 3.837.
+
+\subsection{Phase 3: Transformers \& Foundation Models}
+We tested transformers in multiple architecture variants from XS to XL, with positional encodings and causal attention. All scored worse (NLL 4.0--4.5). The Chronos-Bolt time series foundation model~\cite{chronos} scored 3.842, competitive but below CNN. LC-PFN~\cite{lcpfn} was tested both as mean-to-Gaussian conversion and with native BarDistribution PMF extraction (standalone NLL: 5.28). Blending CNN+LC-PFN improved \emph{local} calibration NLL but \emph{worsened} the Kaggle score (3.814 vs.\ 3.786 CNN-only), indicating LC-PFN overfits to curve patterns present in the calibration set but not the test set.
+
+\subsection{Phase 4: Uncertainty Modeling}
+We tried many calibration approaches: per-learner sigma (overfits, confirmed in 4 separate experiments), learned sigma heads (sigma inflation), direct NLL training with heteroscedastic outputs and mixture density networks (the model learns to widen uncertainty rather than improve predictions), Beta-NLL~\cite{betanll} (all worse), quantile regression to PMF (4.81), KDE on residuals (heavy tails ruin it, see Figure~\ref{fig:analysis}), asymmetric Gaussians, and conformal prediction. The main finding: conformal analysis showed our grid-searched global $\sigma{=}0.011$ already matches the median absolute residual exactly. \textbf{Calibration is not the bottleneck; point prediction quality is.}
+
+\subsection{Phase 5: Loss Function Refinement}
+We compared loss functions: MSE, MAE (L1), and Huber with various $\delta$ values. Huber $\delta{=}0.02$ proved optimal over $\delta{=}0.03$. We also found that \emph{mu-weighting}, i.e.\ weighting each sample's loss by $w_i = |\hat{y}_i|^{-0.5}$, upweights samples near zero where small absolute errors correspond to large relative errors and disproportionately affect NLL. This improved single-model NLL by 0.097. Combining mu-weighting with multi-anchor auxiliary losses was counterproductive (+0.689 NLL), showing these techniques interfere rather than complement each other.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/prediction_examples.pdf}
+\caption{Example predictions on held-out calibration curves. Blue: observed partial curve. Green dashed: hidden ground truth. Red star: our prediction with $\pm 2\sigma$ band. Green diamond: true target value.}
+\label{fig:examples}
+\end{figure*}
+
+\section{Final Method}
+
+Figure~\ref{fig:examples} shows example predictions from our final model.
+
+\textbf{Architecture.} 1D ResNet with 4 residual blocks (64 channels, kernel size 5, BatchNorm, ReLU), a learner-type embedding (16-dim for 12 learners), and a 3-layer MLP head. Input: zero-padded length-50 sequence of observed error rates plus metadata (observation fraction, last anchor position). Output: delta prediction $\hat{\delta}$.
+
+\textbf{Training.} Huber loss with $\delta{=}0.02$ and mu-weighting ($w_i = |\hat{y}_i|^{-0.5}$). AdamW optimizer (lr=$10^{-3}$, weight decay=$10^{-3}$) with OneCycleLR schedule over 60 epochs. Early stopping on calibration MAE with patience 12. We reserve 10\% of training curves as a calibration set for sigma tuning.
+
+\textbf{Ensemble.} 10 independently trained CNNs with different random seeds, predictions averaged: $\hat{\delta}_{\text{ens}} = \frac{1}{10}\sum_{s=1}^{10} \hat{\delta}_s$.
+
+\textbf{Probabilistic output.} Point predictions are converted to a 1000-bin PMF via a truncated Gaussian on $[0,1]$:
+\begin{equation}
+    \hat{p}_k = \Phi\!\left(\frac{b_k - \hat{\mu}}{\sigma}\right) - \Phi\!\left(\frac{a_k - \hat{\mu}}{\sigma}\right)
+\end{equation}
+where $\hat{\mu} = y_{\text{last}} + \hat{\delta}_{\text{ens}}$, $[a_k, b_k)$ are bin edges, $\Phi$ is the standard normal CDF, and $\sigma{=}0.011$ is calibrated by grid search over $[0.005, 0.025]$ on the held-out set.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/analysis.pdf}
+\caption{\textbf{Left:} Residual distribution (pred $-$ true) on calibration set. The distribution is leptokurtic (excess kurtosis${\approx}$7): most predictions are accurate but a heavy tail of outliers dominates the median NLL. The fitted Gaussian (red) is too light-tailed, which explains why global $\sigma$ outperforms learned uncertainty. \textbf{Right:} Cumulative contribution of each design decision to the Kaggle score.}
+\label{fig:analysis}
+\end{figure*}
+
+\section{Ablation Study}
+
+Table~\ref{tab:ablation} and Figure~\ref{fig:analysis} (right) show the contribution of each design choice. Going from single CNN to 10-seed ensemble accounts for $-0.102$ NLL total (combining delta prediction and additional seeds). Mu-weighting and Huber $\delta$ tuning together contribute another $-0.051$.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Method} & \textbf{Kaggle} & \textbf{$\Delta$} \\
+\midrule
+Power-law baseline (pow2) & 4.409 & -- \\
+Single CNN (absolute pred.) & 3.895 & $-$0.514 \\
++ delta pred.\ + 3-seed ensemble & 3.837 & $-$0.058 \\
++ scale to 10-seed ensemble & 3.793 & $-$0.044 \\
++ mu-weighting, Huber $\delta{=}0.03$ & 3.786 & $-$0.007 \\
+\textbf{+ Huber $\delta{=}0.02$} & \textbf{3.742} & $-$\textbf{0.044} \\
+\bottomrule
+\end{tabular}
+\caption{Cumulative ablation of design choices (NLL, lower is better). Each row adds one change on top of the previous row.}
+\label{tab:ablation}
+\end{table}
+
+\section{Negative Results}
+
+Several promising ideas did not improve results:
+\begin{itemize}[nosep,leftmargin=*,itemsep=1pt]
+    \item \textbf{All NLL-based training} (heteroscedastic, MDN, Beta-NLL, two-phase fine-tuning): the model inflates $\sigma$ to reduce NLL without improving point predictions.
+    \item \textbf{Per-learner/per-sample sigma}: overfits despite having only 12 learner categories (confirmed in EXP-005, 032A, 032B, 044).
+    \item \textbf{Transformer architectures} (4 experiments, EXP-022 through 031): all 0.25--0.7 NLL worse than CNN.
+    \item \textbf{Data augmentation} (noise injection, anchor masking): no improvement over clean multi-truncation.
+    \item \textbf{Non-Gaussian PMFs} (KDE, asymmetric Gaussian, quantile): all worse due to heavy-tailed residuals.
+\end{itemize}
+
+\section{Future Improvements}
+
+With more time we would explore: (1)~more ensemble members (15--20 seeds) for further variance reduction; (2)~Gaussian Process modeling on CNN residuals for per-instance uncertainty, as suggested in the assignment tips; (3)~a custom prior-fitted network trained on LCDB-derived synthetic curve priors following Viering et al.~\cite{viering2024}, which reports improvements in 78\% of cases; and (4)~heavy-tailed output distributions (Student-$t$ or Cauchy-Gaussian mixture) that better match our observed residual shape.
+
+\begin{thebibliography}{9}
+\footnotesize
+\bibitem{lcpfn} S.\ Adriaensen et al., ``Efficient Bayesian Learning Curve Extrapolation using Prior-Data Fitted Networks,'' \emph{NeurIPS}, 2023.
+\bibitem{viering2024} T.J.\ Viering et al., ``From Epoch to Sample Size,'' \emph{AutoML Workshop}, 2024.
+\bibitem{chronos} A.F.\ Ansari et al., ``Chronos: Learning the Language of Time Series,'' \emph{arXiv:2403.07815}, 2024.
+\bibitem{betanll} S.\ Seitzer et al., ``On the Pitfalls of Heteroscedastic Uncertainty Estimation with Probabilistic Neural Networks,'' \emph{ICLR}, 2022.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,22 @@
+{
+  "name": "als-presentation",
+  "version": "1.0.0",
+  "description": "Animated presentation for ALS Learning Curve Extrapolation",
+  "scripts": {
+    "start": "npx remotion studio src/index.ts",
+    "build": "npx remotion render src/index.ts Presentation out/presentation.mp4",
+    "preview": "npx remotion studio src/index.ts"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.436",
+    "@remotion/player": "^4.0.436",
+    "@types/react": "^19.2.14",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "remotion": "^4.0.436",
+    "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "@remotion/bundler": "^4.0.436"
+  }
+}

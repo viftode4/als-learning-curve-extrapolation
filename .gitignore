@@ -1,0 +1,46 @@
+# Data files (too large for git)
+*.hdf5
+*.zip
+
+# Model weights (too large for git)
+*.pt
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Node
+node_modules/
+package-lock.json
+presentation/out/
+
+# Pickle caches
+*.pkl
+
+# Submission CSVs (large, regenerable)
+assignment 3/submissions/
+assignment 3/kaggle_output/
+
+# Duplicate report versions
+assignment 3/report_final.pdf
+assignment 3/report_v4.pdf
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Grepai index
+.grepai/
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.synctex.gz
+*.fls
+*.fdb_latexmk

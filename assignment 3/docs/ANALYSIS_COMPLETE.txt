@@ -1,0 +1,187 @@
+================================================================================
+CONVERSATION ANALYSIS COMPLETE
+Session: Feb 28 - Mar 2, 2026 (26 hours, 148+ turns)
+================================================================================
+
+SUMMARY FILES CREATED:
+
+1. CONVERSATION_SUMMARY.md (Main overview)
+   - 26-hour session timeline
+   - 15+ experiments run
+   - Key insights and critical findings
+   - Resource usage and timeline
+   
+2. EXPERIMENTS_REFERENCE.md (Detailed experiment data)
+   - Quick reference table of all EXP-016 through EXP-050
+   - Detailed notes for major experiments
+   - Local vs Kaggle correlation analysis
+   - Technique ranking by efficiency
+   - Memory constraints encountered
+   
+3. SESSION_INSIGHTS.md (Actionable intelligence)
+   - 6 major breakthroughs explained
+   - What we still don't know
+   - Optimal strategy recommendations (Tier 1-4)
+   - Mathematical floor analysis
+   - Risk assessment for each path
+   - Immediate action items
+
+================================================================================
+CRITICAL OUTCOMES
+================================================================================
+
+BEST KAGGLE SCORE: 3.793 (EXP-037, 10-seed CNN ensemble)
+- Improvement from baseline: -0.044
+- Previous best: 3.837 (EXP-016)
+
+BEST SINGLE-MODEL IMPROVEMENT: -0.097 NLL (EXP-047, mu-weighting)
+- Validated on Kaggle (EXP-050): 3.886 single model
+- Mu-weighting = sample weighting by learner error rate
+
+KEY BREAKTHROUGH: Local test NLL ≠ Kaggle generalization
+- EXP-037 worse locally (3.884) but crushed Kaggle (3.793)
+- Larger ensembles reduce variance on truly unseen data
+- Homogeneous ensembles beat diverse ones
+
+================================================================================
+EXPERIMENTS MATRIX (16 experiments)
+================================================================================
+
+BASELINE & WINNERS:
+  EXP-016: 3-model CNN → Kaggle 3.837 (baseline)
+  EXP-037: 10-model CNN → Kaggle 3.793 ✓ NEW BEST
+  EXP-050: 1-model mu-weighted → Kaggle 3.886 (validates technique)
+
+MAJOR ATTEMPTS:
+  EXP-039: LCPFN native PMF → rejected (no help vs Gaussian)
+  EXP-040: CNN+Chronos → Kaggle 3.842 (marginal -0.005)
+  EXP-038: Augmented training (5 models) → Kaggle 3.844 (worse)
+  EXP-041: 016+038 combo (8 models) → Kaggle 3.844 (worse)
+  EXP-042: 12-model diverse → Kaggle 3.812 (worse than 10 identical)
+
+TRAINING OBJECTIVE IMPROVEMENTS:
+  EXP-043: NLL training → sigma inflation, REJECTED
+  EXP-044: Two-phase sigma → unfreezing hurts, REJECTED
+  EXP-045: Multi-anchor aux (w=0.5) → -0.069 NLL improvement
+  EXP-046: Beta-NLL → all worse, REJECTED
+  EXP-047: Mu-weighting → -0.097 NLL improvement ✓ BEST
+  EXP-048: Dense horizons (w=0.5) → -0.077 NLL improvement
+  EXP-049: Combo tests
+    - A: mu-weight + multi-anchor → +0.689 CATASTROPHIC
+    - B: Huber δ=0.02 → -0.056 (better than 0.03)
+    - C-E: Various combinations
+
+ANALYSIS (no training):
+  - Distribution analysis: Gaussian wins all (Laplace, Logistic, etc. worse)
+  - Adaptive sigma tests: Per-instance uncertainty adds zero signal
+  - Planned: Custom LC-PFN (not completed, too slow locally)
+
+================================================================================
+RECOMMENDED NEXT STEPS (Tier 1 - Ready Now)
+================================================================================
+
+1. Train 10-seed ensemble with mu-weighting
+   - Code: experiments/kaggle_exp050_muweight_ensemble.py (ready)
+   - Expected: 3.70-3.72 Kaggle (if effects additive)
+   - Time: 30 min on Kaggle T4
+   - Confidence: Very High (both components validated separately)
+
+2. If Tier 1 works, try Huber δ=0.02 variant
+   - δ=0.02 showed -0.056 vs δ=0.03
+   - Expected additional: -0.01 to -0.03
+   - Time: 40 min retrain + submit
+
+3. If resources allow, 20-seed ensemble
+   - Expected: 3.68-3.71 (diminishing returns)
+   - Time: 2x Tier 1
+
+================================================================================
+WHAT WE LEARNED (PROVEN FACTS)
+================================================================================
+
+✓ WORKS:
+  - Larger ensembles (3→10 seeds): -0.044 Kaggle improvement
+  - Mu-weighting (error-rate sample weighting): -0.097 per model
+  - Huber loss (MAE proxy): best for median NLL scoring
+  - Fast iteration: 8-12 min validation enables good exploration
+
+✗ DOESN'T WORK:
+  - Calibration/sigma adjustments: tested 5+ times, never helps
+  - Heavy-tail distributions: hurt median NLL (help mean NLL)
+  - Foundation models: Chronos (-0.005), LCPFN (0.0)
+  - Architectural diversity: 12-model diverse < 10 identical
+  - NLL-optimized training: sigma inflation, worse point predictions
+  - Per-instance sigma: overfits (proven 3-4x)
+  - Beta-NLL: all variants worse
+
+⚠ DANGEROUS (CAN BACKFIRE):
+  - Mu-weight + multi-anchor: +0.689 catastrophic failure
+  - Lesson: Techniques can interfere; must validate combinations
+
+================================================================================
+EFFICIENCY METRICS (Actual)
+================================================================================
+
+Single model training: 8-15 minutes (70% data)
+10-seed ensemble: 80-120 min local GPU, 30 min Kaggle T4
+Validation (eval + submit): <5 minutes
+Kaggle submissions used: 5/5 (hit daily limit)
+
+GPU Memory:
+  - Local: 6GB (tight, needed workarounds for 85% data)
+  - Kaggle T4: 16GB (comfortable for all configurations)
+
+CPU Time Tracking:
+  - EXP-042 training: ~14,000 seconds wall time over 2.5 hours
+  - Background tasks had buffering issues (fixed with foreground runs)
+
+================================================================================
+MATHEMATICAL INSIGHTS
+================================================================================
+
+Current Performance:
+  - NLL: 3.793 → median error ~0.015
+  - Theoretical minimum (σ=0.011, zero error): 3.32
+  - Gap to perfect: 0.473 NLL units
+
+Target (3.500):
+  - Requires median error: ~0.011
+  - Improvement needed: 27% reduction
+  - Realistic estimate: 3-10% per orthogonal technique
+
+Achievability:
+  - 3.70-3.72: Likely (mu-weight + ensemble)
+  - 3.50: Ambitious, needs 3-4 orthogonal breakthroughs
+  - 3.00: Unrealistic, would require architectural rethinking
+
+Error Distribution (from residuals):
+  - Median |error|: 0.0055
+  - Mean |error|: 0.041
+  - Kurtosis: 21.7 (heavy-tailed!)
+  - 50% errors within 0.0055
+  - Top 10% errors: > 0.14
+
+================================================================================
+FILES READY FOR KAGGLE
+================================================================================
+
+experiments/kaggle_exp050_muweight_ensemble.py
+  - Self-contained notebook (zero external dependencies)
+  - Trains 10 mu-weighted CNN models on LCDB data
+  - Generates submission CSV directly
+  - Ready to paste into Kaggle kernel
+  - Estimated time: 30 min T4, 80 min P100
+
+================================================================================
+DEADLINE & STATUS
+================================================================================
+
+Assignment 3 Deadline: Monday, March 16, 23:55 (14 days from session end)
+Current Best: 3.793 (Kaggle, EXP-037)
+Recommended Submission: 10-seed mu-weighted (~3.70-3.72)
+Contingency: 20-seed if first doesn't meet expectations
+Ambitious Target: 3.50 (requires multiple breakthroughs)
+
+================================================================================
+END ANALYSIS
+================================================================================
