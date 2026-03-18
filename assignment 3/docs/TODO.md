@@ -4,7 +4,7 @@
 **Deadline**: Monday March 16, 23:55
 **Full research & experiment tracker**: → see [`RESEARCH.md`](RESEARCH.md)
 **Older experiment log**: → see [`EXPERIMENTS.md`](EXPERIMENTS.md)
-**Assignment spec & tips**: → see `(assignment spec removed)` (Appendix A)
+**Assignment spec & tips**: (removed for privacy)
 
 ---
 

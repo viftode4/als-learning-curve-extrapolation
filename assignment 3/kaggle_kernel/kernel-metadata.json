@@ -8,6 +8,6 @@
   "enable_gpu": true,
   "enable_internet": false,
   "dataset_sources": ["vladiftode/lcdb-learning-curves-data"],
-  "competition_sources": ["lcdb-learning-curves-data"],
+  "competition_sources": [],
   "kernel_sources": []
 }

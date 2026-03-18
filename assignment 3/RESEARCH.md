@@ -4,7 +4,7 @@
 **Metric**: Median NLL
 **Current best**: EXP-055 CNN 10-seed mu-weighted Huber δ=0.02 ensemble, Kaggle **3.742**, cal NLL 3.842
 **Deadline**: Monday March 16, 23:55
-**Competition**: 
+**Competition**: Performance Prediction via Learning Curves (Kaggle, TU Delft)
 
 ---
 
@@ -93,9 +93,9 @@
 
 ## Research: Techniques to Explore
 
-### Source 1: Assignment Tips ((assignment spec removed) Appendix A)
+### Source 1: Assignment Tips
 
-The assignment specification explicitly suggests:
+The assignment specification suggests:
 1. Parametric models (power-law, MMF4, etc.)
 2. Simple models first
 3. Timeseries modeling / foundation models
@@ -332,7 +332,5 @@ Low-error curves (mu < 0.20) are easiest to predict. High-error curves are harde
 | `TODO.md` | Prioritized next steps |
 | `RESEARCH.md` | This file — full research + experiment tracker |
 | `EXPERIMENTS.md` | Older experiment log (EXP-001 through EXP-021) |
-| `(assignment spec removed)` | Assignment specification (tips in Appendix A) |
-| `lectures/week02/notes.md` | PFN lecture notes |
-| `lectures/week03/notes.md` | Learning curves lecture notes |
-| `lectures/week02/PFN_notebook_new2026.ipynb` | PFN lab notebook (BarDistribution, custom prior) |
+| (assignment spec) | Assignment specification (tips in Appendix A) |
+| (lecture notes removed) | Course materials removed for privacy |

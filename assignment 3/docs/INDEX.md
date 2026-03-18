@@ -125,7 +125,7 @@ Mu-weighting (sample weighting by learner error rate): **-0.097 NLL improvement 
 - `RESEARCH.md` - Full experiment tracker
 - `TODO.md` - Prioritized next steps
 - `EXPERIMENTS.md` - Older experiment log
-- `(assignment spec removed)` - Assignment specification
+- (assignment spec removed for privacy)
 
 ---
 

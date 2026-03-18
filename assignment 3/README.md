@@ -2,7 +2,7 @@
 
 **Course**: DSAIT4025 — Alternative Learning Strategies, TU Delft
 **Author**: Vlad Iftode (Group 3)
-**Competition**: Performance Prediction via Learning Curves
+**Competition**: Performance Prediction via Learning Curves (Kaggle, TU Delft)
 **Best result**: 3.742 median NLL (public leaderboard)
 
 ## Problem
